@@ -77,7 +77,7 @@
 
   <header class="site-header" id="site-header">
     <div class="container nav-shell">
-      <a class="brand" href="#hero" aria-label="Umar Usmoni home">
+      <a class="brand" href="#hero">
         <span class="brand-mark" aria-hidden="true">UU</span>
         <span class="brand-text">
           <span class="brand-name">Umar Usmoni</span>
@@ -143,7 +143,7 @@
             <a class="button button-primary" href="#projects">See selected work <span aria-hidden="true">↘</span></a>
             <a class="button button-quiet" href="mailto:zunur007@gmail.com">Start a conversation <span aria-hidden="true">↗</span></a>
           </div>
-          <div class="hero-meta" aria-label="Location and availability">
+          <div class="hero-meta" role="group" aria-label="Location and availability">
             <span>Khujand, Tajikistan</span>
             <span aria-hidden="true">·</span>
             <span>Office / hybrid / remote</span>
@@ -151,7 +151,7 @@
             <span>2+ yrs freelance</span>
           </div>
         </div>
-        <div class="hero-3d-wrapper" aria-label="Interactive 3D WebGL Studio">
+        <div class="hero-3d-wrapper" role="region" aria-label="Interactive 3D WebGL Studio">
           <div class="hero-3d-card panel">
             <div class="hud-topline">
               <span class="hud-tag"><span class="hud-pulse-dot" aria-hidden="true"></span> <span id="hud-status-text">STUDIO · INITIALIZING</span></span>
@@ -220,7 +220,7 @@
           </div>
         </div>
       </div>
-      <div class="container metric-rail" aria-label="Museum project evidence" data-reveal>
+      <div class="container metric-rail" role="group" aria-label="Museum project evidence" data-reveal>
         <div><strong>28,000+</strong><span>exhibits structured</span></div>
         <div><strong>12</strong><span>halls mapped</span></div>
         <div><strong>3</strong><span>languages supported</span></div>
@@ -238,14 +238,14 @@
 
         <article class="case-study panel" data-reveal>
           <div class="case-study-visual">
-            <div class="browser-frame" aria-label="Interactive architectural preview for the Khujand museum portal">
+            <div class="browser-frame" role="group" aria-label="Interactive architectural preview for the Khujand museum portal">
               <div class="browser-bar">
                 <span class="browser-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                 <span class="browser-url">khujand-museum.com</span>
                 <span class="browser-lang">RU / TJ / EN</span>
               </div>
               <div class="museum-preview">
-                <div class="museum-preview-heading">
+                <div class="museum-preview-heading" id="museum-hall-panel" role="tabpanel" aria-labelledby="museum-tab-01">
                   <span id="museum-hall-era">ERA I · ANTIQUITY / HALL 01</span>
                   <strong id="museum-hall-title">Echoes of Khujand</strong>
                   <p class="museum-preview-detail" id="museum-hall-detail">Entry gallery structuring regional archaeological collections with trilingual labels and WebP exhibit plates.</p>
@@ -270,13 +270,17 @@
                   </svg>
                 </div>
 
-                <div class="museum-hall-tabs" role="group" aria-label="Explore museum hall architecture">
+                <div class="museum-hall-tabs" role="tablist" aria-label="Explore museum hall architecture">
                   <button
                     type="button"
+                    id="museum-tab-01"
                     class="museum-hall-tab is-active"
+                    role="tab"
                     data-hall-trigger
                     data-hall-code="01"
-                    aria-pressed="true"
+                    aria-selected="true"
+                    aria-controls="museum-hall-panel"
+                    tabindex="0"
                     data-hall-era="ERA I · ANTIQUITY / HALL 01"
                     data-hall-title="Echoes of Khujand"
                     data-hall-detail="Entry gallery structuring regional archaeological collections with trilingual labels and WebP exhibit plates."
@@ -286,10 +290,14 @@
                   </button>
                   <button
                     type="button"
+                    id="museum-tab-05"
                     class="museum-hall-tab"
+                    role="tab"
                     data-hall-trigger
                     data-hall-code="05"
-                    aria-pressed="false"
+                    aria-selected="false"
+                    aria-controls="museum-hall-panel"
+                    tabindex="-1"
                     data-hall-era="ERA II · SILK ROAD / HALL 05"
                     data-hall-title="Citadel &amp; Trade Routes"
                     data-hall-detail="Interactive route navigation linking historic manuscripts, ceramics, and ElevenLabs voice narration."
@@ -299,10 +307,14 @@
                   </button>
                   <button
                     type="button"
+                    id="museum-tab-12"
                     class="museum-hall-tab"
+                    role="tab"
                     data-hall-trigger
                     data-hall-code="12"
-                    aria-pressed="false"
+                    aria-selected="false"
+                    aria-controls="museum-hall-panel"
+                    tabindex="-1"
                     data-hall-era="ERA IV · MODERN SUGHD / HALL 12"
                     data-hall-title="Living Heritage"
                     data-hall-detail="Contemporary cultural archive mapped for mobile visitors across RU / TJ / EN content views."
@@ -607,8 +619,8 @@
           <p class="dialog-meta" id="certificate-dialog-meta">DeepLearning.AI · Issued Mar 30, 2026 · 3-Course Professional Certificate</p>
         </div>
         <div class="dialog-controls">
-          <button class="icon-button" id="certificate-dialog-prev" type="button" aria-label="Previous certificate">← Prev</button>
-          <button class="icon-button" id="certificate-dialog-next" type="button" aria-label="Next certificate">Next →</button>
+          <button class="icon-button" id="certificate-dialog-prev" type="button"><span aria-hidden="true">←</span><span>Prev<span class="sr-only"> certificate</span></span></button>
+          <button class="icon-button" id="certificate-dialog-next" type="button"><span>Next<span class="sr-only"> certificate</span></span><span aria-hidden="true">→</span></button>
           <a
             class="button button-primary"
             id="certificate-dialog-verify"
@@ -623,6 +635,9 @@
     </div>
   </dialog>
 
+  <div class="sr-only" id="a11y-announcer" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="js/a11y.js" defer></script>
   <script src="js/vendor/three.min.js" defer></script>
   <script src="js/hero-3d.js" defer></script>
   <script src="js/main.js" defer></script>

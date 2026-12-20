@@ -22,11 +22,18 @@ document.addEventListener('DOMContentLoaded', () => {
   const certificateTriggers = Array.from(document.querySelectorAll('[data-certificate-trigger]'));
   const copyEmailBtn = document.getElementById('copy-email-btn');
   const copyEmailStatus = document.getElementById('copy-email-status');
-  const hallTriggers = document.querySelectorAll('[data-hall-trigger]');
+  const hallTablist = document.querySelector('.museum-hall-tabs');
+  const hallTriggers = Array.from(document.querySelectorAll('[data-hall-trigger]'));
+  const hallPanelEl = document.getElementById('museum-hall-panel');
   const hallTitleEl = document.getElementById('museum-hall-title');
   const hallEraEl = document.getElementById('museum-hall-era');
   const hallDetailEl = document.getElementById('museum-hall-detail');
   const hallAudioEl = document.getElementById('museum-hall-audio');
+  const announce = (message) => {
+    if (typeof window.portfolioAnnounce === 'function') {
+      window.portfolioAnnounce(message);
+    }
+  };
 
   let lastCertificateTrigger = null;
   let currentCertificateIndex = 0;
@@ -184,10 +191,10 @@ document.addEventListener('DOMContentLoaded', () => {
     sections.forEach((section) => sectionObserver.observe(section));
   }
 
-  // 6. Interactive Museum Case-Study Preview
+  // 6. Interactive Museum Case-Study Preview (WAI-ARIA Tablist)
   if (hallTriggers.length) {
     const routeStops = document.querySelectorAll('[data-route-stop]');
-    const activateHall = (trigger) => {
+    const activateHall = (trigger, { focus = false } = {}) => {
       const code = trigger.dataset.hallCode;
       const title = trigger.dataset.hallTitle;
       const era = trigger.dataset.hallEra;
@@ -196,8 +203,12 @@ document.addEventListener('DOMContentLoaded', () => {
       hallTriggers.forEach((btn) => {
         const active = btn === trigger;
         btn.classList.toggle('is-active', active);
-        btn.setAttribute('aria-pressed', String(active));
+        btn.setAttribute('aria-selected', String(active));
+        btn.setAttribute('tabindex', active ? '0' : '-1');
       });
+      if (hallPanelEl && trigger.id) {
+        hallPanelEl.setAttribute('aria-labelledby', trigger.id);
+      }
       routeStops.forEach((stop) => {
         stop.classList.toggle('is-active', stop.dataset.routeStop === code);
       });
@@ -205,15 +216,41 @@ document.addEventListener('DOMContentLoaded', () => {
       if (hallEraEl && era) hallEraEl.textContent = era;
       if (hallDetailEl && detail) hallDetailEl.textContent = detail;
       if (hallAudioEl && audio) hallAudioEl.textContent = audio;
+      if (focus) trigger.focus();
+
+      const cleanAudio = audio ? audio.replace(/^◉\s*/, '').replace(/\s*·\s*/g, ': ') : '';
+      const summary = cleanAudio ? `Hall ${code}: ${title}. ${cleanAudio}.` : `Hall ${code}: ${title}.`;
+      announce(summary);
     };
 
     hallTriggers.forEach((trigger) => {
       trigger.addEventListener('click', () => activateHall(trigger));
     });
+
+    hallTablist?.addEventListener('keydown', (event) => {
+      const currentIndex = hallTriggers.indexOf(document.activeElement);
+      if (currentIndex === -1) return;
+
+      let nextIndex = -1;
+      if (event.key === 'ArrowRight') {
+        nextIndex = (currentIndex + 1) % hallTriggers.length;
+      } else if (event.key === 'ArrowLeft') {
+        nextIndex = (currentIndex - 1 + hallTriggers.length) % hallTriggers.length;
+      } else if (event.key === 'Home') {
+        nextIndex = 0;
+      } else if (event.key === 'End') {
+        nextIndex = hallTriggers.length - 1;
+      }
+
+      if (nextIndex !== -1) {
+        event.preventDefault();
+        activateHall(hallTriggers[nextIndex], { focus: true });
+      }
+    });
   }
 
   // 7. Accessible Certificate Preview Dialog + Keyboard Carousel
-  const renderCertificateByIndex = (index) => {
+  const renderCertificateByIndex = (index, { announceSlide = false } = {}) => {
     if (!certificateTriggers.length || !certificateDialogImage || !certificateDialogCaption) return;
     const total = certificateTriggers.length;
     currentCertificateIndex = ((index % total) + total) % total;
@@ -233,6 +270,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (certificateDialogVerify && verifyUrl) {
       certificateDialogVerify.href = verifyUrl;
+    }
+    if (announceSlide) {
+      announce(`${caption}, ${currentCertificateIndex + 1} of ${total}.`);
     }
   };
 
@@ -256,8 +296,12 @@ document.addEventListener('DOMContentLoaded', () => {
     trigger.addEventListener('click', () => openCertificateDialog(index, trigger));
   });
 
-  certificateDialogPrev?.addEventListener('click', () => renderCertificateByIndex(currentCertificateIndex - 1));
-  certificateDialogNext?.addEventListener('click', () => renderCertificateByIndex(currentCertificateIndex + 1));
+  certificateDialogPrev?.addEventListener('click', () =>
+    renderCertificateByIndex(currentCertificateIndex - 1, { announceSlide: true })
+  );
+  certificateDialogNext?.addEventListener('click', () =>
+    renderCertificateByIndex(currentCertificateIndex + 1, { announceSlide: true })
+  );
   certificateDialogClose?.addEventListener('click', closeCertificateDialog);
   certificateDialog?.addEventListener('cancel', (event) => {
     event.preventDefault();
@@ -269,10 +313,10 @@ document.addEventListener('DOMContentLoaded', () => {
   certificateDialog?.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      renderCertificateByIndex(currentCertificateIndex - 1);
+      renderCertificateByIndex(currentCertificateIndex - 1, { announceSlide: true });
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      renderCertificateByIndex(currentCertificateIndex + 1);
+      renderCertificateByIndex(currentCertificateIndex + 1, { announceSlide: true });
     }
   });
 
