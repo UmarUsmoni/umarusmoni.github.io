@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from playwright.sync_api import Browser
 
 from conftest import SitePage
 
@@ -263,4 +264,59 @@ def test_copy_email_button_accessible_feedback(site_page: SitePage) -> None:
     copy_btn.click()
     assert "Copied" in copy_btn.inner_text()
     assert "copied" in page.locator("#copy-email-status").inner_text().lower()
+
+
+def test_certificate_images_deferred_until_scroll_and_dialog_open(
+    browser: Browser, base_url: str
+) -> None:
+    certificate_requests: list[str] = []
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 900},
+        service_workers="block",
+    )
+    page = context.new_page()
+    page.on(
+        "request",
+        lambda request: certificate_requests.append(request.url)
+        if "assets/certificates/" in request.url
+        else None,
+    )
+
+    try:
+        page.goto(f"{base_url}/index.html", wait_until="networkidle")
+        assert page.evaluate("window.scrollY") == 0
+        assert certificate_requests == []
+
+        page.locator("#certificates").scroll_into_view_if_needed()
+        page.wait_for_function(
+            """() => {
+                const imgs = Array.from(document.querySelectorAll('#certificates .certificate-image img'));
+                return imgs.length === 4 && imgs.every(img => img.complete && img.naturalWidth > 0);
+            }"""
+        )
+
+        webp_requests = [url for url in certificate_requests if url.endswith(".webp")]
+        png_requests_after_scroll = [url for url in certificate_requests if url.endswith(".png")]
+        assert len(webp_requests) == 4
+        assert png_requests_after_scroll == []
+
+        current_srcs = page.locator("#certificates .certificate-image img").evaluate_all(
+            "imgs => imgs.map(img => img.currentSrc)"
+        )
+        assert all(src.endswith(".webp") for src in current_srcs)
+
+        page.locator("[data-certificate-trigger]").first.click()
+        dialog = page.locator("#certificate-dialog")
+        assert dialog.is_visible()
+        page.wait_for_function(
+            """() => {
+                const img = document.querySelector('#certificate-dialog-image');
+                return Boolean(img && img.complete && img.naturalWidth === 1600);
+            }"""
+        )
+        assert any(url.endswith("assets/certificates/cert-professional.png") for url in certificate_requests)
+    finally:
+        page.close()
+        context.close()
+
 
