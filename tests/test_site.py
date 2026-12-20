@@ -145,6 +145,117 @@ def test_hero_3d_canvas_and_controls(site_page: SitePage) -> None:
     assert "active" not in (wireframe_btn.get_attribute("class") or "")
 
 
+def test_hero_3d_stops_offscreen_and_caches_bounds(site_page: SitePage) -> None:
+    page = site_page.page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.evaluate(
+        """() => {
+            const metrics = { rafCallbacks: 0, rectCalls: 0 };
+            window.__hero3dMetrics = metrics;
+            const origRaf = window.requestAnimationFrame.bind(window);
+            window.requestAnimationFrame = (cb) =>
+                origRaf((ts) => {
+                    metrics.rafCallbacks += 1;
+                    return cb(ts);
+                });
+            const origRect = Element.prototype.getBoundingClientRect;
+            Element.prototype.getBoundingClientRect = function (...args) {
+                if (this && this.id === 'hero-3d-container') {
+                    metrics.rectCalls += 1;
+                }
+                return origRect.apply(this, args);
+            };
+        }"""
+    )
+
+    # Active animation loop runs while hero is visible.
+    page.wait_for_timeout(250)
+    visible_raf = page.evaluate("window.__hero3dMetrics.rafCallbacks")
+    assert visible_raf > 0, f"Expected active rAF callbacks while visible, got {visible_raf}"
+
+    # Scrolling to #certificates stops rAF callbacks and offscreen mouse moves trigger zero rect reads.
+    page.locator("#certificates").scroll_into_view_if_needed()
+    page.wait_for_timeout(200)
+    page.evaluate("() => { window.__hero3dMetrics.rafCallbacks = 0; window.__hero3dMetrics.rectCalls = 0; }")
+
+    for step in range(25):
+        page.mouse.move(120 + step * 30, 220 + (step % 5) * 25)
+    page.wait_for_timeout(300)
+
+    offscreen_metrics = page.evaluate("window.__hero3dMetrics")
+    assert offscreen_metrics["rafCallbacks"] == 0, (
+        f"Expected 0 offscreen rAF callbacks, got {offscreen_metrics['rafCallbacks']}"
+    )
+    assert offscreen_metrics["rectCalls"] == 0, (
+        f"Expected 0 offscreen getBoundingClientRect calls on #hero-3d-container, got {offscreen_metrics['rectCalls']}"
+    )
+
+    # Scrolling back to #hero restarts the animation loop.
+    page.locator("#hero").scroll_into_view_if_needed()
+    page.wait_for_timeout(250)
+    resumed_raf = page.evaluate("window.__hero3dMetrics.rafCallbacks")
+    assert resumed_raf > 0, f"Expected rAF to restart after scrolling back to #hero, got {resumed_raf}"
+
+    # Hover parallax inside #hero-3d-container reuses cached bounds instead of calling getBoundingClientRect per move.
+    box = page.locator("#hero-3d-container").bounding_box()
+    assert box is not None
+    page.mouse.move(10, 10)
+    page.evaluate("() => { window.__hero3dMetrics.rectCalls = 0; }")
+    for step in range(10):
+        page.mouse.move(
+            box["x"] + box["width"] * (0.15 + step * 0.07),
+            box["y"] + box["height"] * (0.2 + (step % 3) * 0.2),
+        )
+    hover_rect_calls = page.evaluate("window.__hero3dMetrics.rectCalls")
+    assert hover_rect_calls <= 1, (
+        f"Expected at most 1 getBoundingClientRect call on pointerenter during hover, got {hover_rect_calls}"
+    )
+
+    # Drag orbit, wireframe toggle, reset, and key-light sweep remain functional.
+    center_x = box["x"] + box["width"] / 2
+    center_y = box["y"] + box["height"] / 2
+    page.mouse.move(center_x, center_y)
+    page.mouse.down()
+    page.mouse.move(center_x + 90, center_y - 30)
+    page.mouse.up()
+
+    wireframe_btn = page.locator("#hud-btn-wireframe")
+    wireframe_btn.click()
+    assert wireframe_btn.get_attribute("aria-pressed") == "true"
+    assert "WIREFRAME" in page.locator("#hud-status-text").inner_text()
+    wireframe_btn.click()
+    assert wireframe_btn.get_attribute("aria-pressed") == "false"
+
+    page.locator("#hud-btn-reset").click()
+    assert "ORIGIN RESET" in page.locator("#hud-status-text").inner_text()
+
+    # prefers-reduced-motion: reduce stops idle callbacks, while key-light sweep animates and stops again.
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_timeout(150)
+    page.evaluate("() => { window.__hero3dMetrics.rafCallbacks = 0; }")
+    page.wait_for_timeout(300)
+    reduced_idle_raf = page.evaluate("window.__hero3dMetrics.rafCallbacks")
+    assert reduced_idle_raf == 0, f"Expected 0 idle rAF callbacks under reduced motion, got {reduced_idle_raf}"
+
+    scan_btn = page.locator("#hud-btn-scan")
+    scan_btn.click()
+    assert scan_btn.is_disabled()
+    assert "STUDIO SWEEP" in page.locator("#hud-status-text").inner_text()
+    page.wait_for_timeout(250)
+    sweep_raf = page.evaluate("window.__hero3dMetrics.rafCallbacks")
+    assert sweep_raf > 0, f"Expected rAF callbacks during key-light sweep under reduced motion, got {sweep_raf}"
+
+    page.wait_for_timeout(1350)
+    assert not scan_btn.is_disabled()
+    page.evaluate("() => { window.__hero3dMetrics.rafCallbacks = 0; }")
+    page.wait_for_timeout(300)
+    post_sweep_raf = page.evaluate("window.__hero3dMetrics.rafCallbacks")
+    assert post_sweep_raf == 0, f"Expected 0 rAF callbacks after sweep ended under reduced motion, got {post_sweep_raf}"
+
+    assert site_page.console_errors == []
+    assert site_page.page_errors == []
+
+
 def test_hero_fits_desktop_viewport_and_names_author(site_page: SitePage) -> None:
     page = site_page.page
     page.set_viewport_size({"width": 1440, "height": 960})

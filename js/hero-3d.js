@@ -245,6 +245,23 @@ document.addEventListener('DOMContentLoaded', () => {
   let prevMouseY = 0;
   let targetRotX = DEFAULT_ROT_X;
   let targetRotY = DEFAULT_ROT_Y;
+  let isVisible = true;
+  let rafId = null;
+  let containerBounds = null;
+
+  const setContainerBounds = (rect) => {
+    if (!rect || !rect.width || !rect.height) return;
+    containerBounds = {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+  };
+
+  const updateContainerBounds = () => {
+    setContainerBounds(container.getBoundingClientRect());
+  };
 
   container.addEventListener('pointerdown', (event) => {
     isDragging = true;
@@ -252,34 +269,45 @@ document.addEventListener('DOMContentLoaded', () => {
     prevMouseY = event.clientY;
   });
 
+  container.addEventListener(
+    'pointerenter',
+    () => {
+      if (!isVisible || reducedMotionQuery.matches) return;
+      updateContainerBounds();
+    },
+    { passive: true }
+  );
+
+  container.addEventListener(
+    'pointermove',
+    (event) => {
+      if (isDragging || !isVisible || reducedMotionQuery.matches) return;
+      if (!containerBounds) {
+        updateContainerBounds();
+      }
+      if (!containerBounds) return;
+      const normX = (event.clientX - containerBounds.left) / containerBounds.width - 0.5;
+      const normY = (event.clientY - containerBounds.top) / containerBounds.height - 0.5;
+      targetRotY = DEFAULT_ROT_Y + normX * 0.65;
+      targetRotX = DEFAULT_ROT_X + normY * 0.32;
+    },
+    { passive: true }
+  );
+
   window.addEventListener(
     'pointermove',
     (event) => {
-      if (isDragging) {
-        const deltaX = event.clientX - prevMouseX;
-        const deltaY = event.clientY - prevMouseY;
-        targetRotY += deltaX * 0.0085;
-        targetRotX = Math.max(-0.48, Math.min(0.52, targetRotX + deltaY * 0.0085));
-        prevMouseX = event.clientX;
-        prevMouseY = event.clientY;
-        if (reducedMotionQuery.matches) {
-          dronePivot.rotation.x = targetRotX;
-          dronePivot.rotation.y = targetRotY;
-          renderOnce();
-        }
-      } else if (!reducedMotionQuery.matches) {
-        const rect = container.getBoundingClientRect();
-        if (
-          event.clientX >= rect.left &&
-          event.clientX <= rect.right &&
-          event.clientY >= rect.top &&
-          event.clientY <= rect.bottom
-        ) {
-          const normX = (event.clientX - rect.left) / rect.width - 0.5;
-          const normY = (event.clientY - rect.top) / rect.height - 0.5;
-          targetRotY = DEFAULT_ROT_Y + normX * 0.65;
-          targetRotX = DEFAULT_ROT_X + normY * 0.32;
-        }
+      if (!isDragging) return;
+      const deltaX = event.clientX - prevMouseX;
+      const deltaY = event.clientY - prevMouseY;
+      targetRotY += deltaX * 0.0085;
+      targetRotX = Math.max(-0.48, Math.min(0.52, targetRotX + deltaY * 0.0085));
+      prevMouseX = event.clientX;
+      prevMouseY = event.clientY;
+      if (reducedMotionQuery.matches) {
+        dronePivot.rotation.x = targetRotX;
+        dronePivot.rotation.y = targetRotY;
+        renderOnce();
       }
     },
     { passive: true }
@@ -321,16 +349,19 @@ document.addEventListener('DOMContentLoaded', () => {
     fillLight.intensity = baseFillIntensity * 2.0;
     if (hudStatus) hudStatus.textContent = 'LIGHTING · STUDIO SWEEP';
     renderOnce();
+    syncAnimationLoop();
 
     window.setTimeout(() => {
       isSweepingLight = false;
       rimLight.intensity = baseRimIntensity;
       fillLight.intensity = baseFillIntensity;
       keyLight.position.set(2.4, 4.2, 3.2);
+      outerRing.scale.setScalar(1);
       btnScan.disabled = false;
       btnScan.classList.remove('active');
       if (hudStatus) hudStatus.textContent = 'STUDIO · 3D READY';
       renderOnce();
+      syncAnimationLoop();
     }, 1400);
   });
 
@@ -348,41 +379,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Visibility & Responsive Sizing
-  let isVisible = true;
-  if ('IntersectionObserver' in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          isVisible = entry.isIntersecting;
-        });
-      },
-      { threshold: 0.05 }
-    );
-    observer.observe(container);
-  }
-
-  const onResize = () => {
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    renderOnce();
-  };
-
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(onResize).observe(container);
-  } else {
-    window.addEventListener('resize', onResize, { passive: true });
-  }
-
   const clock = new THREE.Clock();
 
+  const shouldAnimate = () =>
+    isVisible && !document.hidden && (!reducedMotionQuery.matches || isSweepingLight);
+
   const animate = () => {
-    window.requestAnimationFrame(animate);
-    if (!isVisible) return;
-    if (reducedMotionQuery.matches && !isSweepingLight) return;
+    rafId = null;
+    if (!shouldAnimate()) return;
 
     const elapsed = clock.getElapsedTime();
 
@@ -405,7 +409,66 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     renderer.render(scene, camera);
+
+    if (shouldAnimate()) {
+      rafId = window.requestAnimationFrame(animate);
+    }
   };
 
-  animate();
+  const startAnimation = () => {
+    if (rafId !== null || !shouldAnimate()) return;
+    rafId = window.requestAnimationFrame(animate);
+  };
+
+  const stopAnimation = () => {
+    if (rafId === null) return;
+    window.cancelAnimationFrame(rafId);
+    rafId = null;
+  };
+
+  const syncAnimationLoop = () => {
+    if (shouldAnimate()) {
+      startAnimation();
+    } else {
+      stopAnimation();
+    }
+  };
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          isVisible = entry.isIntersecting;
+          if (isVisible) {
+            setContainerBounds(entry.boundingClientRect);
+          }
+        });
+        syncAnimationLoop();
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(container);
+  }
+
+  document.addEventListener('visibilitychange', syncAnimationLoop);
+  reducedMotionQuery.addEventListener('change', syncAnimationLoop);
+
+  const onResize = () => {
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (!w || !h) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    updateContainerBounds();
+    renderOnce();
+  };
+
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(onResize).observe(container);
+  } else {
+    window.addEventListener('resize', onResize, { passive: true });
+  }
+
+  syncAnimationLoop();
 });
