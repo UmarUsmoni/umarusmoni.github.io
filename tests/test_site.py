@@ -264,3 +264,141 @@ def test_copy_email_button_accessible_feedback(site_page: SitePage) -> None:
     assert "Copied" in copy_btn.inner_text()
     assert "copied" in page.locator("#copy-email-status").inner_text().lower()
 
+
+def test_hero_3d_aria_semantics_and_fallback_text(site_page: SitePage) -> None:
+    page = site_page.page
+    wrapper = page.locator(".hero-3d-wrapper")
+    assert wrapper.get_attribute("role") == "region"
+    assert wrapper.get_attribute("aria-label")
+
+    status = page.locator("#hud-status-text")
+    assert status.get_attribute("aria-live") == "polite"
+
+    container = page.locator("#hero-3d-container")
+    assert container.get_attribute("tabindex") == "0"
+    assert container.get_attribute("role") == "group"
+    assert container.get_attribute("aria-label") == "3D exploration rover viewport"
+    assert container.get_attribute("aria-describedby") == "hero-3d-instructions"
+
+    instructions = page.locator("#hero-3d-instructions").inner_text().lower()
+    assert "drag" in instructions
+    assert "arrow" in instructions
+    assert "orbit" in instructions
+
+    canvas = page.locator("#hero-3d-canvas")
+    assert canvas.get_attribute("role") == "img"
+    fallback_text = canvas.text_content() or ""
+    assert len(fallback_text.strip()) > 20
+
+
+def test_hero_3d_keyboard_and_single_pointer_orbit_controls(site_page: SitePage) -> None:
+    page = site_page.page
+    container = page.locator("#hero-3d-container")
+    status = page.locator("#hud-status-text")
+
+    orbit_selectors = (
+        "#hud-btn-rotate-left",
+        "#hud-btn-rotate-right",
+        "#hud-btn-tilt-up",
+        "#hud-btn-tilt-down",
+        "#hud-btn-pause",
+    )
+    for selector in orbit_selectors:
+        btn = page.locator(selector)
+        assert btn.count() == 1
+        box = btn.bounding_box()
+        assert box is not None
+        assert box["height"] >= 44, f"{selector} height {box['height']} < 44px"
+
+    container.focus()
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "hero-3d-container"
+
+    page.keyboard.press("ArrowLeft")
+    assert "ROTATED LEFT" in status.inner_text()
+    page.keyboard.press("ArrowRight")
+    assert "ROTATED RIGHT" in status.inner_text()
+    page.keyboard.press("ArrowUp")
+    assert "TILTED UP" in status.inner_text()
+    page.keyboard.press("ArrowDown")
+    assert "TILTED DOWN" in status.inner_text()
+    page.keyboard.press("Home")
+    assert "ORIGIN RESET" in status.inner_text()
+
+    page.locator("#hud-btn-rotate-left").click()
+    assert "ROTATED LEFT" in status.inner_text()
+    page.locator("#hud-btn-tilt-up").click()
+    assert "TILTED UP" in status.inner_text()
+    page.locator("#hud-btn-reset").click()
+    assert "ORIGIN RESET" in status.inner_text()
+
+
+def test_hero_3d_motion_pause_toggle_and_reduced_motion(browser, base_url: str) -> None:
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 1000},
+        service_workers="block",
+        reduced_motion="no-preference",
+    )
+    page = context.new_page()
+    try:
+        page.goto(f"{base_url}/index.html", wait_until="domcontentloaded")
+        wrapper = page.locator(".hero-3d-wrapper")
+        pause_btn = page.locator("#hud-btn-pause")
+        pulse_dot = page.locator(".hud-pulse-dot")
+
+        assert pause_btn.get_attribute("aria-pressed") == "false"
+        assert "is-motion-paused" not in (wrapper.get_attribute("class") or "")
+
+        pause_btn.click()
+        assert pause_btn.get_attribute("aria-pressed") == "true"
+        assert "is-motion-paused" in (wrapper.get_attribute("class") or "")
+        assert "Resume" in pause_btn.inner_text()
+        assert pulse_dot.evaluate("el => getComputedStyle(el).animationName") == "none"
+
+        pause_btn.click()
+        assert pause_btn.get_attribute("aria-pressed") == "false"
+        assert "is-motion-paused" not in (wrapper.get_attribute("class") or "")
+        assert "Pause" in pause_btn.inner_text()
+    finally:
+        page.close()
+        context.close()
+
+    reduced_context = browser.new_context(
+        viewport={"width": 1440, "height": 1000},
+        service_workers="block",
+        reduced_motion="reduce",
+    )
+    reduced_page = reduced_context.new_page()
+    try:
+        reduced_page.goto(f"{base_url}/index.html", wait_until="domcontentloaded")
+        assert reduced_page.locator("#hud-btn-pause").get_attribute("aria-pressed") == "true"
+        assert "is-motion-paused" in (reduced_page.locator(".hero-3d-wrapper").get_attribute("class") or "")
+    finally:
+        reduced_page.close()
+        reduced_context.close()
+
+
+def test_hero_3d_webgl_fallback_is_safe_noop(browser, base_url: str) -> None:
+    context = browser.new_context(
+        viewport={"width": 1440, "height": 1000},
+        service_workers="block",
+    )
+    page = context.new_page()
+    page_errors: list[str] = []
+    page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.add_init_script(
+        "HTMLCanvasElement.prototype.getContext = function() { return null; };"
+    )
+    try:
+        page.goto(f"{base_url}/index.html", wait_until="domcontentloaded")
+        assert "UNAVAILABLE" in page.locator("#hud-status-text").inner_text()
+        assert len((page.locator("#hero-3d-canvas").text_content() or "").strip()) > 20
+        page.locator("#hud-btn-rotate-left").click()
+        page.locator("#hud-btn-pause").click()
+        page.locator("#hero-3d-container").focus()
+        page.keyboard.press("ArrowRight")
+        assert page_errors == []
+    finally:
+        page.close()
+        context.close()
+
+

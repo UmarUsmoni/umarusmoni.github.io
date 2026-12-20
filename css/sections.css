@@ -63,6 +63,10 @@
   animation: pulse-dot 2.2s ease-in-out infinite;
 }
 
+.hero-3d-wrapper.is-motion-paused .hud-pulse-dot {
+  animation: none;
+}
+
 .hud-coords {
   padding: 3px 9px;
   border: 1px solid var(--color-line);
@@ -92,6 +96,11 @@
 
 .hero-3d-container:active {
   cursor: grabbing;
+}
+
+.hero-3d-container:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -3px;
 }
 
 .hero-3d-canvas {
@@ -128,30 +137,36 @@
 
 .hud-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
   border-top: 1px solid var(--color-line);
   background: color-mix(in srgb, var(--color-surface-raised) 70%, transparent);
 }
 
 .hud-btn {
   display: inline-flex;
+  min-width: 0;
   min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 0 10px;
+  gap: 5px;
+  padding: 6px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-mono);
-  font-size: 0.73rem;
+  font-size: 0.69rem;
   font-weight: 500;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.hud-btn svg {
+  flex-shrink: 0;
 }
 
 .hud-btn:hover:not(:disabled) {
@@ -1112,10 +1127,19 @@
     max-width: 13ch;
   }
 
+  .hud-controls {
+    gap: 6px;
+    padding: 8px;
+  }
+
   .hud-btn {
+    flex-direction: column;
     min-width: 0;
-    padding: 0 6px;
-    font-size: 0.66rem;
+    min-height: 44px;
+    gap: 3px;
+    padding: 6px 4px;
+    font-size: 0.64rem;
+    line-height: 1.15;
   }
 
   .hud-btn svg {

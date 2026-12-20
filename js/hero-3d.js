@@ -12,11 +12,17 @@
 'use strict';
 
 document.addEventListener('DOMContentLoaded', () => {
+  const wrapper = document.querySelector('.hero-3d-wrapper');
   const container = document.getElementById('hero-3d-container');
   const canvas = document.getElementById('hero-3d-canvas');
   const loaderEl = document.getElementById('drone-loader');
+  const btnRotateLeft = document.getElementById('hud-btn-rotate-left');
+  const btnRotateRight = document.getElementById('hud-btn-rotate-right');
+  const btnTiltUp = document.getElementById('hud-btn-tilt-up');
+  const btnTiltDown = document.getElementById('hud-btn-tilt-down');
   const btnWireframe = document.getElementById('hud-btn-wireframe');
   const btnScan = document.getElementById('hud-btn-scan');
+  const btnPause = document.getElementById('hud-btn-pause');
   const btnReset = document.getElementById('hud-btn-reset');
   const hudStatus = document.getElementById('hud-status-text');
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -239,17 +245,100 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   );
 
-  // Pointer Orbit & Subtle Hover Parallax
+  // Pointer, Keyboard & Button Orbit + Motion Pause
+  const ORBIT_STEP_Y = 0.28;
+  const ORBIT_STEP_X = 0.16;
   let isDragging = false;
   let prevMouseX = 0;
   let prevMouseY = 0;
   let targetRotX = DEFAULT_ROT_X;
   let targetRotY = DEFAULT_ROT_Y;
+  let isMotionPaused = reducedMotionQuery.matches;
+
+  const setMotionPaused = (paused, { announce = false } = {}) => {
+    isMotionPaused = Boolean(paused);
+    wrapper?.classList.toggle('is-motion-paused', isMotionPaused);
+    if (btnPause) {
+      btnPause.classList.toggle('active', isMotionPaused);
+      btnPause.setAttribute('aria-pressed', String(isMotionPaused));
+      btnPause.title = isMotionPaused
+        ? 'Resume continuous 3D motion'
+        : 'Pause continuous 3D motion';
+      const label = btnPause.querySelector('span');
+      if (label) label.textContent = isMotionPaused ? 'Resume motion' : 'Pause motion';
+    }
+    if (isMotionPaused) {
+      dronePivot.rotation.x = targetRotX;
+      dronePivot.rotation.y = targetRotY;
+      renderOnce();
+    }
+    if (announce && hudStatus) {
+      hudStatus.textContent = isMotionPaused ? 'MOTION · PAUSED' : 'MOTION · ACTIVE';
+    }
+  };
+
+  setMotionPaused(reducedMotionQuery.matches);
+  reducedMotionQuery.addEventListener('change', (event) => {
+    setMotionPaused(event.matches);
+  });
+
+  const stepOrbit = (deltaX, deltaY, statusText = '') => {
+    targetRotX = Math.max(-0.48, Math.min(0.52, targetRotX + deltaX));
+    targetRotY += deltaY;
+    if (isMotionPaused) {
+      dronePivot.rotation.x = targetRotX;
+      dronePivot.rotation.y = targetRotY;
+      renderOnce();
+    }
+    if (hudStatus && statusText) {
+      hudStatus.textContent = statusText;
+    }
+  };
+
+  const resetView = () => {
+    targetRotX = DEFAULT_ROT_X;
+    targetRotY = DEFAULT_ROT_Y;
+    if (isMotionPaused) {
+      dronePivot.rotation.x = DEFAULT_ROT_X;
+      dronePivot.rotation.y = DEFAULT_ROT_Y;
+    }
+    camera.position.set(0, 0.72, 3.85);
+    camera.lookAt(0, -0.05, 0);
+    if (hudStatus) hudStatus.textContent = 'VIEW · ORIGIN RESET';
+    renderOnce();
+  };
 
   container.addEventListener('pointerdown', (event) => {
     isDragging = true;
     prevMouseX = event.clientX;
     prevMouseY = event.clientY;
+  });
+
+  container.addEventListener('keydown', (event) => {
+    switch (event.key) {
+      case 'ArrowLeft':
+        event.preventDefault();
+        stepOrbit(0, -ORBIT_STEP_Y, 'ORBIT · ROTATED LEFT');
+        break;
+      case 'ArrowRight':
+        event.preventDefault();
+        stepOrbit(0, ORBIT_STEP_Y, 'ORBIT · ROTATED RIGHT');
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        stepOrbit(-ORBIT_STEP_X, 0, 'ORBIT · TILTED UP');
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        stepOrbit(ORBIT_STEP_X, 0, 'ORBIT · TILTED DOWN');
+        break;
+      case 'Home':
+        event.preventDefault();
+        resetView();
+        break;
+      default:
+        break;
+    }
   });
 
   window.addEventListener(
@@ -258,16 +347,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (isDragging) {
         const deltaX = event.clientX - prevMouseX;
         const deltaY = event.clientY - prevMouseY;
-        targetRotY += deltaX * 0.0085;
-        targetRotX = Math.max(-0.48, Math.min(0.52, targetRotX + deltaY * 0.0085));
         prevMouseX = event.clientX;
         prevMouseY = event.clientY;
-        if (reducedMotionQuery.matches) {
-          dronePivot.rotation.x = targetRotX;
-          dronePivot.rotation.y = targetRotY;
-          renderOnce();
-        }
-      } else if (!reducedMotionQuery.matches) {
+        stepOrbit(deltaY * 0.0085, deltaX * 0.0085);
+      } else if (!isMotionPaused) {
         const rect = container.getBoundingClientRect();
         if (
           event.clientX >= rect.left &&
@@ -285,11 +368,33 @@ document.addEventListener('DOMContentLoaded', () => {
     { passive: true }
   );
 
-  window.addEventListener('pointerup', () => {
+  const endDrag = () => {
     isDragging = false;
-  });
+  };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
 
   // Studio Controls
+  btnRotateLeft?.addEventListener('click', () => {
+    stepOrbit(0, -ORBIT_STEP_Y, 'ORBIT · ROTATED LEFT');
+  });
+
+  btnRotateRight?.addEventListener('click', () => {
+    stepOrbit(0, ORBIT_STEP_Y, 'ORBIT · ROTATED RIGHT');
+  });
+
+  btnTiltUp?.addEventListener('click', () => {
+    stepOrbit(-ORBIT_STEP_X, 0, 'ORBIT · TILTED UP');
+  });
+
+  btnTiltDown?.addEventListener('click', () => {
+    stepOrbit(ORBIT_STEP_X, 0, 'ORBIT · TILTED DOWN');
+  });
+
+  btnPause?.addEventListener('click', () => {
+    setMotionPaused(!isMotionPaused, { announce: true });
+  });
+
   btnWireframe?.addEventListener('click', () => {
     isWireframe = !isWireframe;
     if (droneModel) {
@@ -327,25 +432,15 @@ document.addEventListener('DOMContentLoaded', () => {
       rimLight.intensity = baseRimIntensity;
       fillLight.intensity = baseFillIntensity;
       keyLight.position.set(2.4, 4.2, 3.2);
+      outerRing.scale.setScalar(1);
       btnScan.disabled = false;
       btnScan.classList.remove('active');
-      if (hudStatus) hudStatus.textContent = 'STUDIO · 3D READY';
+      if (hudStatus) hudStatus.textContent = isMotionPaused ? 'MOTION · PAUSED' : 'STUDIO · 3D READY';
       renderOnce();
     }, 1400);
   });
 
-  btnReset?.addEventListener('click', () => {
-    targetRotX = DEFAULT_ROT_X;
-    targetRotY = DEFAULT_ROT_Y;
-    if (reducedMotionQuery.matches) {
-      dronePivot.rotation.x = DEFAULT_ROT_X;
-      dronePivot.rotation.y = DEFAULT_ROT_Y;
-    }
-    camera.position.set(0, 0.72, 3.85);
-    camera.lookAt(0, -0.05, 0);
-    if (hudStatus) hudStatus.textContent = 'VIEW · ORIGIN RESET';
-    renderOnce();
-  });
+  btnReset?.addEventListener('click', resetView);
 
   // Visibility & Responsive Sizing
   let isVisible = true;
@@ -382,14 +477,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const animate = () => {
     window.requestAnimationFrame(animate);
     if (!isVisible) return;
-    if (reducedMotionQuery.matches && !isSweepingLight) return;
+    if (isMotionPaused && !isSweepingLight) return;
 
     const elapsed = clock.getElapsedTime();
 
-    dronePivot.rotation.x += (targetRotX - dronePivot.rotation.x) * 0.085;
-    dronePivot.rotation.y += (targetRotY - dronePivot.rotation.y) * 0.085;
-
-    if (!reducedMotionQuery.matches) {
+    if (!isMotionPaused) {
+      dronePivot.rotation.x += (targetRotX - dronePivot.rotation.x) * 0.085;
+      dronePivot.rotation.y += (targetRotY - dronePivot.rotation.y) * 0.085;
       dronePivot.position.y = Math.sin(elapsed * 1.6) * 0.045;
       outerRing.rotation.z = elapsed * 0.22;
       outerRingMat.opacity = 0.28 + Math.sin(elapsed * 2.0) * 0.08;
