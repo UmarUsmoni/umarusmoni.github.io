@@ -264,3 +264,170 @@ def test_copy_email_button_accessible_feedback(site_page: SitePage) -> None:
     assert "Copied" in copy_btn.inner_text()
     assert "copied" in page.locator("#copy-email-status").inner_text().lower()
 
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_control_border_and_subtle_text_contrast(site_page: SitePage, theme: str) -> None:
+    page = site_page.page
+    page.emulate_media(color_scheme=theme)
+    page.reload(wait_until="domcontentloaded")
+
+    contrast_js = """({ borderSelectors, textSelectors }) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        const toRgba = (colorStr) => {
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+            ctx.fillStyle = colorStr;
+            ctx.fillRect(0, 0, 1, 1);
+            const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+            return [r, g, b, a / 255];
+        };
+
+        const resolveToken = (tokenName) => {
+            const probe = document.createElement('div');
+            probe.style.color = `var(${tokenName})`;
+            document.body.appendChild(probe);
+            const computed = getComputedStyle(probe).color;
+            probe.remove();
+            return toRgba(computed);
+        };
+
+        const composite = (fg, bg) => {
+            const a = fg[3];
+            return [
+                Math.round(fg[0] * a + bg[0] * (1 - a)),
+                Math.round(fg[1] * a + bg[1] * (1 - a)),
+                Math.round(fg[2] * a + bg[2] * (1 - a)),
+                1,
+            ];
+        };
+
+        const lum = ([r, g, b]) => {
+            const f = (c) => {
+                const s = c / 255;
+                return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+        };
+
+        const ratio = (c1, c2) => {
+            const l1 = lum(c1);
+            const l2 = lum(c2);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        };
+
+        const resolveEffectiveBg = (el) => {
+            const chain = [];
+            let cur = el;
+            while (cur && cur.nodeType === 1) {
+                chain.push(toRgba(getComputedStyle(cur).backgroundColor));
+                cur = cur.parentElement;
+            }
+            let bg = toRgba(getComputedStyle(document.body).backgroundColor);
+            for (let i = chain.length - 1; i >= 0; i--) {
+                bg = composite(chain[i], bg);
+            }
+            return bg;
+        };
+
+        const borderResults = {};
+        for (const selector of borderSelectors) {
+            const el = document.querySelector(selector);
+            if (!el) continue;
+            const style = getComputedStyle(el);
+            const outerBg = resolveEffectiveBg(el.parentElement || document.body);
+            const innerBg = composite(toRgba(style.backgroundColor), outerBg);
+            const borderColor = composite(toRgba(style.borderTopColor), outerBg);
+            borderResults[selector] = {
+                vsInner: ratio(borderColor, innerBg),
+                vsOuter: ratio(borderColor, outerBg),
+                borderWidth: style.borderTopWidth,
+                borderStyle: style.borderTopStyle,
+            };
+        }
+
+        const textResults = {};
+        for (const selector of textSelectors) {
+            const el = document.querySelector(selector);
+            if (!el) continue;
+            const style = getComputedStyle(el);
+            const bg = resolveEffectiveBg(el);
+            const fg = composite(toRgba(style.color), bg);
+            textResults[selector] = ratio(fg, bg);
+        }
+
+        const subtle = resolveToken('--color-subtle');
+        const surfaces = {
+            ink: resolveToken('--color-ink'),
+            surface: resolveToken('--color-surface'),
+            surfaceRaised: resolveToken('--color-surface-raised'),
+            surfaceElevated: resolveToken('--color-surface-elevated'),
+        };
+        const surfaceTextResults = {};
+        for (const [name, bg] of Object.entries(surfaces)) {
+            surfaceTextResults[name] = ratio(subtle, bg);
+        }
+
+        return { borderResults, textResults, surfaceTextResults };
+    }"""
+
+    border_selectors = [
+        ".theme-toggle",
+        ".menu-toggle",
+        ".icon-button",
+        ".button-quiet",
+        ".hud-btn",
+        ".certificate-card",
+        ".contact-pill",
+        ".nav-cta",
+    ]
+    text_selectors = [
+        ".eyebrow",
+        ".brand-role",
+        ".dialog-meta",
+        ".hud-coords",
+        ".case-study-facts span",
+    ]
+
+    result = page.evaluate(
+        contrast_js,
+        {"borderSelectors": border_selectors, "textSelectors": text_selectors},
+    )
+
+    for selector in border_selectors:
+        assert selector in result["borderResults"], f"Missing selector {selector}"
+        entry = result["borderResults"][selector]
+        assert entry["borderWidth"] == "1px", f"{selector} border width {entry['borderWidth']}"
+        assert entry["borderStyle"] == "solid", f"{selector} border style {entry['borderStyle']}"
+        assert entry["vsInner"] >= 3.0, (
+            f"{theme} {selector} border vs inner bg contrast {entry['vsInner']:.2f} < 3.0"
+        )
+        assert entry["vsOuter"] >= 3.0, (
+            f"{theme} {selector} border vs outer bg contrast {entry['vsOuter']:.2f} < 3.0"
+        )
+
+    for selector in text_selectors:
+        assert selector in result["textResults"], f"Missing selector {selector}"
+        value = result["textResults"][selector]
+        assert value >= 4.5, f"{theme} {selector} contrast {value:.2f} < 4.5"
+
+    for surface_name, value in result["surfaceTextResults"].items():
+        assert value >= 4.5, f"{theme} --color-subtle on {surface_name} contrast {value:.2f} < 4.5"
+
+    # Verify focus-visible outline remains intact on keyboard focus
+    page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
+    outline = page.evaluate(
+        """() => {
+            const el = document.activeElement;
+            if (!el) return null;
+            const s = getComputedStyle(el);
+            return { style: s.outlineStyle, width: s.outlineWidth };
+        }"""
+    )
+    assert outline is not None
+    assert outline["style"] == "solid"
+    assert outline["width"] == "2px"
