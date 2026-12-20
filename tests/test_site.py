@@ -197,22 +197,65 @@ def test_theme_toggle_and_44px_interactive_targets(site_page: SitePage) -> None:
 
 def test_interactive_museum_hall_preview(site_page: SitePage) -> None:
     page = site_page.page
+    tablist = page.locator(".museum-hall-tabs")
+    assert tablist.get_attribute("role") == "tablist"
+    panel = page.locator("#museum-hall-panel")
+    assert panel.get_attribute("role") == "tabpanel"
+    assert panel.get_attribute("aria-labelledby") == "museum-tab-01"
+
     triggers = page.locator("[data-hall-trigger]")
     assert triggers.count() == 3
     for idx in range(triggers.count()):
-        box = triggers.nth(idx).bounding_box()
+        tab = triggers.nth(idx)
+        box = tab.bounding_box()
         assert box is not None
         assert box["height"] >= 44
+        assert tab.get_attribute("role") == "tab"
+        assert tab.get_attribute("aria-controls") == "museum-hall-panel"
+        assert tab.get_attribute("aria-pressed") is None
+
+    assert triggers.nth(0).get_attribute("aria-selected") == "true"
+    assert triggers.nth(0).get_attribute("tabindex") == "0"
+    assert triggers.nth(1).get_attribute("tabindex") == "-1"
+    assert triggers.nth(2).get_attribute("tabindex") == "-1"
 
     initial_title = page.locator("#museum-hall-title").inner_text()
     assert "is-active" in (page.locator('[data-route-stop="01"]').get_attribute("class") or "")
     second = triggers.nth(1)
     second.click()
-    assert second.get_attribute("aria-pressed") == "true"
-    assert triggers.nth(0).get_attribute("aria-pressed") == "false"
+    assert second.get_attribute("aria-selected") == "true"
+    assert second.get_attribute("tabindex") == "0"
+    assert triggers.nth(0).get_attribute("aria-selected") == "false"
+    assert triggers.nth(0).get_attribute("tabindex") == "-1"
+    assert panel.get_attribute("aria-labelledby") == "museum-tab-05"
     assert page.locator("#museum-hall-title").inner_text() != initial_title
     assert "is-active" in (page.locator('[data-route-stop="05"]').get_attribute("class") or "")
     assert "is-active" not in (page.locator('[data-route-stop="01"]').get_attribute("class") or "")
+
+    announcer = page.locator("#a11y-announcer")
+    assert "Hall 05" in announcer.inner_text()
+    assert "Citadel & Trade Routes" in announcer.inner_text()
+
+    # Keyboard navigation: ArrowRight -> End -> Home -> ArrowLeft (wrap)
+    second.focus()
+    page.keyboard.press("ArrowRight")
+    assert triggers.nth(2).get_attribute("aria-selected") == "true"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "museum-tab-12"
+    assert panel.get_attribute("aria-labelledby") == "museum-tab-12"
+    assert "Hall 12" in announcer.inner_text()
+
+    page.keyboard.press("Home")
+    assert triggers.nth(0).get_attribute("aria-selected") == "true"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "museum-tab-01"
+    assert "Hall 01" in announcer.inner_text()
+
+    page.keyboard.press("End")
+    assert triggers.nth(2).get_attribute("aria-selected") == "true"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "museum-tab-12"
+
+    page.keyboard.press("ArrowLeft")
+    assert triggers.nth(1).get_attribute("aria-selected") == "true"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "museum-tab-05"
 
 
 def test_mobile_header_single_line_typography(site_page: SitePage) -> None:
@@ -263,4 +306,106 @@ def test_copy_email_button_accessible_feedback(site_page: SitePage) -> None:
     copy_btn.click()
     assert "Copied" in copy_btn.inner_text()
     assert "copied" in page.locator("#copy-email-status").inner_text().lower()
+
+
+def test_accessible_names_and_valid_div_roles(site_page: SitePage) -> None:
+    page = site_page.page
+
+    # .brand should not override its visible text with a mismatched aria-label
+    brand = page.locator(".brand")
+    assert brand.get_attribute("aria-label") is None
+    brand_text = " ".join(brand.inner_text().split())
+    assert "Umar Usmoni" in brand_text
+
+    # No generic <div> carries aria-label without an explicit valid ARIA role
+    roleless_divs = page.evaluate(
+        """() => Array.from(document.querySelectorAll('div[aria-label]'))
+            .filter(el => !(el.getAttribute('role') || '').trim())
+            .map(el => el.className || el.outerHTML.slice(0, 80))"""
+    )
+    assert roleless_divs == []
+    assert page.locator(".hero-meta").get_attribute("role") == "group"
+    assert page.locator(".hero-3d-wrapper").get_attribute("role") == "region"
+    assert page.locator(".metric-rail").get_attribute("role") == "group"
+    assert page.locator(".browser-frame").get_attribute("role") == "group"
+
+    # Certificate dialog Prev/Next buttons expose accessible names starting with visible labels
+    page.locator("[data-certificate-trigger]").first.click()
+    prev_btn = page.locator("#certificate-dialog-prev")
+    next_btn = page.locator("#certificate-dialog-next")
+    assert prev_btn.get_attribute("aria-label") is None
+    assert next_btn.get_attribute("aria-label") is None
+
+    prev_accessible = prev_btn.evaluate(
+        "el => el.innerText.replace(/\\s+/g, ' ').trim()"
+    )
+    next_accessible = next_btn.evaluate(
+        "el => el.innerText.replace(/\\s+/g, ' ').trim()"
+    )
+    assert "Prev" in prev_accessible
+    assert "Next" in next_accessible
+    assert prev_btn.locator(".sr-only").text_content().strip() == "certificate"
+    assert next_btn.locator(".sr-only").text_content().strip() == "certificate"
+    assert prev_btn.locator('[aria-hidden="true"]').text_content().strip() == "←"
+    assert next_btn.locator('[aria-hidden="true"]').text_content().strip() == "→"
+    page.keyboard.press("Escape")
+
+
+def test_certificate_dialog_live_region_announcements(site_page: SitePage) -> None:
+    page = site_page.page
+    announcer = page.locator("#a11y-announcer")
+    assert announcer.get_attribute("role") == "status"
+    assert announcer.get_attribute("aria-live") == "polite"
+    assert announcer.get_attribute("aria-atomic") == "true"
+
+    # Opening the dialog should not announce a slide change so the dialog heading is spoken cleanly
+    page.locator("[data-certificate-trigger]").first.click()
+    assert announcer.text_content().strip() == ""
+
+    page.locator("#certificate-dialog-next").click()
+    announcement = announcer.text_content().strip()
+    assert "Team Software Engineering with AI" in announcement
+    assert "2 of 4" in announcement
+
+    page.keyboard.press("ArrowLeft")
+    announcement = announcer.text_content().strip()
+    assert "Generative AI for Software Development" in announcement
+    assert "1 of 4" in announcement
+
+    page.keyboard.press("ArrowRight")
+    announcement = announcer.text_content().strip()
+    assert "2 of 4" in announcement
+    page.keyboard.press("Escape")
+
+
+def test_hero_3d_hud_live_region_announcements(site_page: SitePage) -> None:
+    page = site_page.page
+    announcer = page.locator("#a11y-announcer")
+
+    # Routine page-load initialization should not produce noisy announcements
+    page.wait_for_timeout(300)
+    assert announcer.text_content().strip() == ""
+
+    page.locator("#hud-btn-wireframe").click()
+    assert announcer.text_content().strip() == "Wireframe view enabled."
+
+    page.locator("#hud-btn-wireframe").click()
+    assert announcer.text_content().strip() == "Solid view enabled."
+
+    page.locator("#hud-btn-reset").click()
+    assert announcer.text_content().strip() == "3D camera view reset."
+
+    # Repeated identical status re-populates in an animation frame
+    page.locator("#hud-btn-reset").click()
+    page.wait_for_function(
+        "() => document.getElementById('a11y-announcer').textContent.trim() === '3D camera view reset.'"
+    )
+
+    page.locator("#hud-btn-scan").click()
+    assert announcer.text_content().strip() == "Sweeping studio key light."
+    page.wait_for_function(
+        "() => document.getElementById('a11y-announcer').textContent.trim() === 'Key light sweep complete.'",
+        timeout=3000,
+    )
+
 

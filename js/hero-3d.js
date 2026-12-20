@@ -21,6 +21,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const hudStatus = document.getElementById('hud-status-text');
   const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const lightMediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+  const announce = (message) => {
+    if (typeof window.portfolioAnnounce === 'function') {
+      window.portfolioAnnounce(message);
+    }
+  };
 
   if (!container || !canvas || typeof THREE === 'undefined') {
     if (loaderEl) loaderEl.style.display = 'none';
@@ -49,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
   } catch {
     if (loaderEl) loaderEl.style.display = 'none';
     if (hudStatus) hudStatus.textContent = '3D PREVIEW UNAVAILABLE';
+    announce('3D preview is unavailable in this browser.');
     return;
   }
 
@@ -308,6 +314,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const label = btnWireframe.querySelector('span');
     if (label) label.textContent = isWireframe ? 'Solid PBR' : 'Wireframe';
     if (hudStatus) hudStatus.textContent = isWireframe ? 'VIEW · WIREFRAME' : 'VIEW · SOLID PBR';
+    announce(isWireframe ? 'Wireframe view enabled.' : 'Solid view enabled.');
     renderOnce();
   });
 
@@ -320,6 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
     rimLight.intensity = baseRimIntensity * 2.1;
     fillLight.intensity = baseFillIntensity * 2.0;
     if (hudStatus) hudStatus.textContent = 'LIGHTING · STUDIO SWEEP';
+    announce('Sweeping studio key light.');
     renderOnce();
 
     window.setTimeout(() => {
@@ -330,6 +338,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btnScan.disabled = false;
       btnScan.classList.remove('active');
       if (hudStatus) hudStatus.textContent = 'STUDIO · 3D READY';
+      announce('Key light sweep complete.');
       renderOnce();
     }, 1400);
   });
@@ -344,6 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
     camera.position.set(0, 0.72, 3.85);
     camera.lookAt(0, -0.05, 0);
     if (hudStatus) hudStatus.textContent = 'VIEW · ORIGIN RESET';
+    announce('3D camera view reset.');
     renderOnce();
   });
 
