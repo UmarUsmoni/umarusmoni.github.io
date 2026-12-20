@@ -76,23 +76,59 @@ def test_mobile_menu_keyboard_flow(site_page: SitePage) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     toggle = page.locator("#menu-toggle")
     menu = page.locator("#mobile-menu")
+    assert menu.evaluate("el => el.tagName.toLowerCase()") == "dialog"
+
     toggle.click()
     assert toggle.get_attribute("aria-expanded") == "true"
     assert menu.is_visible()
+    assert menu.evaluate("el => el.open") is True
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "mobile-menu-close"
+
+    # Tab and Shift+Tab must remain trapped inside #mobile-menu and never escape to background landmarks.
+    for _ in range(10):
+        page.keyboard.press("Tab")
+        assert page.evaluate(
+            "Boolean(document.activeElement && document.getElementById('mobile-menu').contains(document.activeElement))"
+        )
+    for _ in range(10):
+        page.keyboard.press("Shift+Tab")
+        assert page.evaluate(
+            "Boolean(document.activeElement && document.getElementById('mobile-menu').contains(document.activeElement))"
+        )
+
     page.keyboard.press("Escape")
+    assert not menu.is_visible()
     assert toggle.get_attribute("aria-expanded") == "false"
     assert page.evaluate("document.activeElement && document.activeElement.id") == "menu-toggle"
+
+    # Re-open and dismiss with close button -> restores focus to #menu-toggle.
+    toggle.click()
+    assert menu.is_visible()
+    page.locator("#mobile-menu-close").click()
+    assert not menu.is_visible()
+    assert toggle.get_attribute("aria-expanded") == "false"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "menu-toggle"
+
+    # Re-open and activate a section link -> closes dialog without restoring focus to toggle and focuses target section.
+    toggle.click()
+    assert menu.is_visible()
+    page.locator('#mobile-menu a[href="#projects"]').click()
+    assert not menu.is_visible()
+    assert toggle.get_attribute("aria-expanded") == "false"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "projects"
 
 
 def test_certificate_dialog_keyboard_flow(site_page: SitePage) -> None:
     page = site_page.page
     trigger = page.locator("[data-certificate-trigger]").first
-    dialog = page.locator("dialog").first
+    dialog = page.locator("#certificate-dialog")
     trigger.click()
     assert dialog.is_visible()
     assert dialog.get_attribute("aria-modal") == "true"
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "certificate-dialog-close"
     page.keyboard.press("Escape")
     assert not dialog.is_visible()
+    assert trigger.evaluate("el => el === document.activeElement") is True
 
 
 @pytest.mark.parametrize("width", [390, 768, 1024, 1440, 1920])
@@ -263,4 +299,85 @@ def test_copy_email_button_accessible_feedback(site_page: SitePage) -> None:
     copy_btn.click()
     assert "Copied" in copy_btn.inner_text()
     assert "copied" in page.locator("#copy-email-status").inner_text().lower()
+
+
+def test_skip_link_and_anchor_focus_transfer(site_page: SitePage) -> None:
+    page = site_page.page
+    page.set_viewport_size({"width": 1440, "height": 900})
+
+    # Tab to .skip-link and activate with Enter -> focus moves to #main-content, next Tab enters <main>.
+    page.keyboard.press("Tab")
+    assert page.evaluate("document.activeElement && document.activeElement.classList.contains('skip-link')") is True
+    page.keyboard.press("Enter")
+    assert page.evaluate("document.activeElement && document.activeElement.id") == "main-content"
+    page.keyboard.press("Tab")
+    assert page.evaluate(
+        "Boolean(document.activeElement && document.getElementById('main-content').contains(document.activeElement))"
+    ) is True
+
+    # Desktop nav link, .nav-cta, .brand, and .footer-top-link move focus to matching target sections.
+    for selector, expected_id in (
+        ('.desktop-nav a[href="#projects"]', "projects"),
+        (".nav-cta", "contact"),
+        (".brand", "hero"),
+        (".footer-top-link", "hero"),
+    ):
+        link = page.locator(selector).first
+        link.focus()
+        page.keyboard.press("Enter")
+        assert page.evaluate("document.activeElement && document.activeElement.id") == expected_id
+
+
+def test_scroll_padding_top_and_reverse_tab_visibility(site_page: SitePage) -> None:
+    page = site_page.page
+
+    for width in (1440, 390):
+        page.set_viewport_size({"width": width, "height": 900})
+        metrics = page.evaluate(
+            """() => {
+                const headerRect = document.getElementById('site-header').getBoundingClientRect();
+                const scrollPaddingTop = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop || '0');
+                return { headerHeight: headerRect.height, scrollPaddingTop };
+            }"""
+        )
+        assert metrics["scrollPaddingTop"] >= metrics["headerHeight"], (
+            f"At {width}px: scroll-padding-top ({metrics['scrollPaddingTop']}px) "
+            f"< header height ({metrics['headerHeight']}px)"
+        )
+
+    # Reverse Shift+Tab upward through the page must keep focused elements visible below .site-header.
+    page.set_viewport_size({"width": 1440, "height": 800})
+    page.emulate_media(reduced_motion="reduce")
+    footer_link = page.locator(".footer-top-link")
+    footer_link.scroll_into_view_if_needed()
+    footer_link.focus()
+
+    for _ in range(18):
+        page.keyboard.press("Shift+Tab")
+        visibility = page.evaluate(
+            """() => {
+                const active = document.activeElement;
+                const header = document.getElementById('site-header');
+                if (!active || !header || header.contains(active) || active.classList.contains('skip-link')) {
+                    return { skip: true };
+                }
+                const activeRect = active.getBoundingClientRect();
+                const headerRect = header.getBoundingClientRect();
+                return {
+                    skip: false,
+                    tag: active.tagName,
+                    id: active.id,
+                    text: (active.textContent || '').trim().slice(0, 40),
+                    activeTop: activeRect.top,
+                    activeBottom: activeRect.bottom,
+                    headerBottom: headerRect.bottom,
+                };
+            }"""
+        )
+        if visibility["skip"]:
+            continue
+        assert visibility["activeTop"] >= visibility["headerBottom"] - 1, (
+            f"Focused element obscured by fixed header: {visibility}"
+        )
+
 

@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const menuToggle = document.getElementById('menu-toggle');
   const mobileMenu = document.getElementById('mobile-menu');
   const mobileMenuClose = document.getElementById('mobile-menu-close');
-  const menuLinks = mobileMenu ? mobileMenu.querySelectorAll('a[href^="#"]') : [];
   const certificateDialog = document.getElementById('certificate-dialog');
   const certificateDialogImage = document.getElementById('certificate-dialog-image');
   const certificateDialogCaption = document.getElementById('certificate-dialog-caption');
@@ -28,10 +27,98 @@ document.addEventListener('DOMContentLoaded', () => {
   const hallDetailEl = document.getElementById('museum-hall-detail');
   const hallAudioEl = document.getElementById('museum-hall-audio');
 
-  let lastCertificateTrigger = null;
   let currentCertificateIndex = 0;
 
   root.classList.add('js');
+
+  const FOCUSABLE_SELECTOR =
+    'a[href], area[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  const createModalDialogController = ({
+    dialog,
+    trigger = null,
+    closeButton = null,
+    initialFocus = null,
+    syncAriaExpanded = false,
+    onOpen = null,
+    onClose = null,
+  }) => {
+    if (!dialog) return null;
+
+    let activeTrigger = null;
+
+    const isOpen = () => Boolean(dialog.open || dialog.hasAttribute('open'));
+
+    const open = (opener = trigger) => {
+      activeTrigger = opener || trigger;
+      if (!isOpen()) {
+        if (typeof dialog.showModal === 'function') dialog.showModal();
+        else dialog.setAttribute('open', '');
+      }
+      if (syncAriaExpanded && activeTrigger) {
+        activeTrigger.setAttribute('aria-expanded', 'true');
+      }
+      if (typeof onOpen === 'function') onOpen(activeTrigger);
+      (initialFocus || closeButton)?.focus();
+    };
+
+    const close = (restoreFocus = true) => {
+      if (!isOpen()) return;
+      const triggerToRestore = activeTrigger || trigger;
+      if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+      else dialog.removeAttribute('open');
+      if (syncAriaExpanded && triggerToRestore) {
+        triggerToRestore.setAttribute('aria-expanded', 'false');
+      }
+      if (typeof onClose === 'function') onClose(triggerToRestore);
+      activeTrigger = null;
+      if (restoreFocus && triggerToRestore) triggerToRestore.focus();
+    };
+
+    closeButton?.addEventListener('click', () => close(true));
+    dialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      close(true);
+    });
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog) close(true);
+    });
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab' || !isOpen()) return;
+      const focusables = Array.from(dialog.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+        (el) => !el.hidden && el.getClientRects().length > 0
+      );
+      if (!focusables.length) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+    if (typeof dialog.showModal !== 'function') {
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && isOpen()) close(true);
+      });
+    }
+
+    return { open, close, isOpen };
+  };
+
+  const focusNavigationTarget = (target) => {
+    if (!target) return;
+    target.classList.add('is-visible');
+    target.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-visible'));
+    const isNativelyFocusable = target.matches(FOCUSABLE_SELECTOR);
+    if (!isNativelyFocusable && !target.hasAttribute('tabindex')) {
+      target.setAttribute('tabindex', '-1');
+    }
+    target.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+    target.focus({ preventScroll: true });
+  };
 
   // 1. Theme System (respects OS preference + explicit toggle)
   const getEffectiveTheme = () => {
@@ -107,47 +194,30 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 4. Mobile Menu Accessibility Flow
-  const closeMenu = (restoreFocus = true) => {
-    if (!mobileMenu || !menuToggle) return;
-    mobileMenu.classList.remove('is-open');
-    mobileMenu.hidden = true;
-    mobileMenu.setAttribute('aria-hidden', 'true');
-    menuToggle.setAttribute('aria-expanded', 'false');
-    menuToggle.setAttribute('aria-label', 'Open menu');
-    document.body.classList.remove('menu-open');
-    if (restoreFocus) menuToggle.focus();
-  };
-
-  const openMenu = () => {
-    if (!mobileMenu || !menuToggle) return;
-    mobileMenu.hidden = false;
-    mobileMenu.setAttribute('aria-hidden', 'false');
-    mobileMenu.classList.add('is-open');
-    menuToggle.setAttribute('aria-expanded', 'true');
-    menuToggle.setAttribute('aria-label', 'Close menu');
-    document.body.classList.add('menu-open');
-    window.requestAnimationFrame(() => mobileMenuClose?.focus());
-  };
+  const mobileMenuController = createModalDialogController({
+    dialog: mobileMenu,
+    trigger: menuToggle,
+    closeButton: mobileMenuClose,
+    initialFocus: mobileMenuClose,
+    syncAriaExpanded: true,
+    onOpen: () => {
+      menuToggle?.setAttribute('aria-label', 'Close menu');
+      document.body.classList.add('menu-open');
+    },
+    onClose: () => {
+      menuToggle?.setAttribute('aria-label', 'Open menu');
+      document.body.classList.remove('menu-open');
+    },
+  });
 
   menuToggle?.addEventListener('click', () => {
-    if (menuToggle.getAttribute('aria-expanded') === 'true') closeMenu();
-    else openMenu();
-  });
-
-  mobileMenuClose?.addEventListener('click', () => closeMenu());
-  menuLinks.forEach((link) => link.addEventListener('click', () => closeMenu(false)));
-  mobileMenu?.addEventListener('click', (event) => {
-    if (event.target === mobileMenu) closeMenu();
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menuToggle?.getAttribute('aria-expanded') === 'true') {
-      closeMenu();
-    }
+    if (!mobileMenuController) return;
+    if (mobileMenuController.isOpen()) mobileMenuController.close(true);
+    else mobileMenuController.open(menuToggle);
   });
 
   window.matchMedia('(min-width: 961px)').addEventListener('change', (event) => {
-    if (event.matches) closeMenu(false);
+    if (event.matches) mobileMenuController?.close(false);
   });
 
   // 5. Anchor Smooth Navigation & Active Section Highlighting
@@ -158,9 +228,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const target = document.getElementById(selector.slice(1));
       if (!target) return;
       event.preventDefault();
-      target.classList.add('is-visible');
-      target.querySelectorAll('[data-reveal]').forEach((el) => el.classList.add('is-visible'));
-      target.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
+      if (mobileMenu?.contains(link) && mobileMenuController?.isOpen()) {
+        mobileMenuController.close(false);
+      }
+      focusNavigationTarget(target);
       window.history.replaceState(null, '', selector);
     });
   });
@@ -236,20 +307,16 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  const closeCertificateDialog = () => {
-    if (!certificateDialog) return;
-    if (certificateDialog.open) certificateDialog.close();
-    if (lastCertificateTrigger) lastCertificateTrigger.focus();
-    lastCertificateTrigger = null;
-  };
+  const certificateDialogController = createModalDialogController({
+    dialog: certificateDialog,
+    closeButton: certificateDialogClose,
+    initialFocus: certificateDialogClose,
+  });
 
   const openCertificateDialog = (index, trigger) => {
-    if (!certificateDialog) return;
-    lastCertificateTrigger = trigger;
+    if (!certificateDialogController) return;
     renderCertificateByIndex(index);
-    if (typeof certificateDialog.showModal === 'function') certificateDialog.showModal();
-    else certificateDialog.setAttribute('open', '');
-    certificateDialogClose?.focus();
+    certificateDialogController.open(trigger);
   };
 
   certificateTriggers.forEach((trigger, index) => {
@@ -258,14 +325,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
   certificateDialogPrev?.addEventListener('click', () => renderCertificateByIndex(currentCertificateIndex - 1));
   certificateDialogNext?.addEventListener('click', () => renderCertificateByIndex(currentCertificateIndex + 1));
-  certificateDialogClose?.addEventListener('click', closeCertificateDialog);
-  certificateDialog?.addEventListener('cancel', (event) => {
-    event.preventDefault();
-    closeCertificateDialog();
-  });
-  certificateDialog?.addEventListener('click', (event) => {
-    if (event.target === certificateDialog) closeCertificateDialog();
-  });
   certificateDialog?.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowLeft') {
       event.preventDefault();

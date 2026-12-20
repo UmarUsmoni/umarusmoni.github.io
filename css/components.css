@@ -234,24 +234,30 @@
 
 .mobile-menu {
   position: fixed;
-  inset: 0;
-  z-index: 990;
-  padding: 88px var(--gutter) var(--space-5);
-  background: color-mix(in srgb, var(--color-ink) 92%, transparent);
-  backdrop-filter: blur(14px);
-  opacity: 0;
-  transition: opacity var(--transition);
+  width: min(calc(100% - (var(--gutter) * 2)), 540px);
+  max-width: none;
+  height: calc(100vh - var(--header-offset) - var(--space-5));
+  height: calc(100dvh - var(--header-offset) - var(--space-5));
+  max-height: calc(100vh - var(--header-offset) - var(--space-5));
+  max-height: calc(100dvh - var(--header-offset) - var(--space-5));
+  margin: var(--header-offset) auto var(--space-5);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  overflow: visible;
 }
 
-.mobile-menu.is-open {
-  opacity: 1;
+.mobile-menu::backdrop {
+  background: color-mix(in srgb, var(--color-ink) 92%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .mobile-menu-panel {
   display: flex;
-  width: min(100%, 540px);
+  width: 100%;
   height: 100%;
-  margin-inline: auto;
   flex-direction: column;
   justify-content: space-between;
   padding: var(--space-5);
