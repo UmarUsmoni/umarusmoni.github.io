@@ -408,3 +408,29 @@ def test_navigation_lands_on_its_section(site_page: SitePage) -> None:
     page.wait_for_function(
         "() => { const top = document.querySelector('#experience').getBoundingClientRect().top; return top > 0 && top < 120; }"
     )
+
+
+def test_cloth_can_be_paused(site_page: SitePage) -> None:
+    page = site_page.page
+    page.wait_for_load_state("load")
+    page.wait_for_timeout(1500)
+    pause = page.locator("#hud-btn-pause")
+    if not pause.is_visible():
+        pytest.skip("WebGL is not available, so nothing moves")
+    stage = page.locator("#hero-3d-container")
+    label = pause.get_attribute("aria-label")
+    moving = stage.screenshot()
+    page.wait_for_timeout(500)
+    assert stage.screenshot() != moving, "The cloth should sway before it is paused"
+
+    pause.click()
+    assert pause.get_attribute("aria-label") != label
+    page.mouse.move(5, 5)
+    page.wait_for_timeout(1500)
+    still = stage.screenshot()
+    page.wait_for_timeout(500)
+    assert stage.screenshot() == still, "The cloth still moves while paused"
+
+    page.reload(wait_until="load")
+    page.wait_for_timeout(200)
+    assert page.locator("#hud-btn-pause").get_attribute("aria-label") != label, "The choice is not remembered"

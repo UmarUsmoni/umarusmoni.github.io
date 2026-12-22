@@ -215,6 +215,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
   /* The poster is this exact frame in English, so the swap is invisible. */
   const state = restingState('en');
   let threadsTarget = 0;
+  let paused = false;
   let velX = 0;
   let velY = 0;
   let targetX = 0;
@@ -249,6 +250,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
     state.dropX = x;
     state.dropY = y;
     state.ripple = 0;
+    schedule();
   };
 
   const weave = (nextLang) => {
@@ -257,6 +259,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
     state.from = state.to;
     state.to = next;
     state.wipe = 0;
+    schedule();
   };
 
   const frame = (now) => {
@@ -273,7 +276,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
       resize();
     }
 
-    state.time += dt;
+    if (!paused) state.time += dt;
     velX = (velX + ((dragging ? targetX : 0) - state.pullX) * 95 * dt) * Math.exp(-5.2 * dt);
     velY = (velY + ((dragging ? targetY : 0) - state.pullY) * 95 * dt) * Math.exp(-5.2 * dt);
     state.pullX += velX * dt;
@@ -288,7 +291,12 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
       poster?.classList.add('is-hidden');
       weave(lang);
     }
-    schedule();
+    /* Paused means no wind. What the visitor starts still plays to its end. */
+    const busy = dragging || state.wipe < 1 || state.ripple < 1
+      || Math.abs(threadsTarget - state.threads) > 0.004
+      || Math.abs(velX) + Math.abs(velY) + Math.abs(state.pullX) + Math.abs(state.pullY) > 0.002;
+    if (!paused || busy) schedule();
+    else last = 0;
   };
 
   const schedule = () => {
@@ -307,6 +315,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
     targetX = 0;
     targetY = 0;
     dragging = true;
+    schedule();
     container.classList.add('is-dragging');
     container.setPointerCapture?.(event.pointerId);
   });
@@ -319,6 +328,7 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
       velX += Math.max(-0.02, Math.min(0.02, (event.movementX || 0) * 0.0011));
       state.grabX += (x - state.grabX) * 0.2;
       state.grabY += (y - state.grabY) * 0.2;
+      schedule();
     }
   }, { passive: true });
   const release = () => {
@@ -346,6 +356,11 @@ export function mountHeroSilk({ container, canvas, poster, lang = 'en' }) {
     ripple,
     setThreads(on) {
       threadsTarget = on ? 1 : 0;
+      schedule();
+    },
+    setPaused(on) {
+      paused = on;
+      schedule();
     },
     reset() {
       threadsTarget = 0;

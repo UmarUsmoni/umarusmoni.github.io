@@ -211,6 +211,23 @@ document.addEventListener('DOMContentLoaded', () => {
     silk?.reset();
   });
 
+  const pauseBtn = byId('hud-btn-pause');
+  let silkPaused = store.get('portfolio-motion') === 'paused';
+  const syncPause = () => {
+    const label = silkPaused ? t('hero.btnPlay', 'Let the cloth move') : t('hero.btnPause', 'Pause the cloth');
+    pauseBtn?.setAttribute('aria-label', label);
+    pauseBtn?.setAttribute('title', label);
+    pauseBtn?.querySelector('use').setAttribute('href', silkPaused ? '#i-play' : '#i-pause');
+    silk?.setPaused(silkPaused);
+  };
+  pauseBtn?.addEventListener('click', () => {
+    silkPaused = !silkPaused;
+    store.set('portfolio-motion', silkPaused ? 'paused' : 'moving');
+    syncPause();
+  });
+  afterLanguage.push(syncPause);
+  syncPause();
+
   const startSilk = () => {
     if (silk || reducedMotion.matches || !silkStage) return;
     import(new URL('js/hero-webgl.js', document.baseURI).href)
@@ -222,9 +239,12 @@ document.addEventListener('DOMContentLoaded', () => {
           lang,
         });
         silk?.setThreads(threadsOn);
+        silk?.setPaused(silkPaused);
+        if (!silk && pauseBtn) pauseBtn.hidden = true;
       })
       .catch(() => {
         // The poster is a complete picture on its own
+        if (pauseBtn) pauseBtn.hidden = true;
       });
   };
   const startSilkWhenIdle = () => whenIdle(startSilk);

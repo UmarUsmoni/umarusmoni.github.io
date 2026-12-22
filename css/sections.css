@@ -102,14 +102,14 @@
 
 .silk-caption {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   padding: 8px 7% 28px;
 }
 
 .silk-caption p {
-  max-width: 38ch;
+  max-width: 62ch;
   color: var(--subtle);
   font-size: var(--text-xs);
   line-height: 1.45;
@@ -123,6 +123,19 @@
 
 .silk-controls .hud-btn {
   padding: 0 13px;
+}
+
+.silk-controls .hud-btn-icon {
+  display: inline-grid;
+  width: 44px;
+  place-items: center;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hud-btn-pause {
+    display: none;
+  }
 }
 
 /* About */
@@ -1091,12 +1104,6 @@
 }
 
 @media (max-width: 1180px) {
-  .silk-caption {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
   .silk {
     --silk-height: clamp(440px, calc(100svh - var(--header) - 168px), 640px);
   }

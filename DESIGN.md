@@ -110,7 +110,7 @@ All tokens live at the top of `css/index.css`.
 ## 5. Primitive inventory
 
 - `site-header` (language switcher, `Ctrl+K` trigger, theme toggle) and `mobile-menu`
-- `silk` (poster image on first paint, then the live cloth and its three buttons)
+- `silk` (poster image on first paint, then the live cloth and its four buttons)
 - `spellings` (Khujand / Худжанд / Хуҷанд, each switches the site language)
 - `museum-shots` (captures of the live portal), hall route with 12 stops, plucked
   Web Audio phrase per hall, WebP payload slider
@@ -126,6 +126,7 @@ All tokens live at the top of `css/index.css`.
 - The mobile menu, certificate viewer and command palette manage focus, Escape and
   arrow keys without `<form>` elements or inline event handlers.
 - No preloader, fake command terminal, fake scan, or blocking 3D dependency.
+- The cloth sways on its own, so it has a pause button. The choice is remembered.
 - Under `prefers-reduced-motion: reduce`, `js/hero-webgl.js` is never requested.
   The poster stays and the cloth buttons change it statically.
 - The shader drops its resolution, not its frame rate, on slow GPUs, and stops
