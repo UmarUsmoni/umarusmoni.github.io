@@ -1,73 +1,164 @@
-@keyframes page-rise {
+/* Motion lives in three places: the cloth, direct feedback, and the year bars. */
+@media (prefers-reduced-motion: no-preference) {
+  .museum-audio-bar [aria-pressed="true"] .icon {
+    animation: pulse 900ms ease-in-out infinite alternate;
+  }
+
+  @supports (animation-timeline: view()) {
+    .timeline-bar {
+      animation: grow linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 14%;
+    }
+
+    .museum-mobile {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 34%;
+    }
+  }
+}
+
+@keyframes grow {
   from {
-    opacity: 0;
-    transform: translateY(12px);
+    transform: scaleX(0.04);
   }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(56px);
+  }
+}
+
+@keyframes pulse {
   to {
-    opacity: 1;
-    transform: translateY(0);
+    opacity: 0.45;
   }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes pulse-dot {
-  0%,
-  100% {
-    transform: scale(0.95);
-    opacity: 0.78;
-  }
-  50% {
-    transform: scale(1.28);
-    opacity: 1;
-  }
-}
-
-.hero-copy,
-.hero-3d-wrapper,
-.hero-footline {
-  animation: page-rise 620ms var(--ease-out) both;
-}
-
-.hero-3d-wrapper {
-  animation-delay: 90ms;
-}
-
-.hero-footline {
-  animation-delay: 160ms;
-}
-
-html.motion-ready [data-reveal] {
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 540ms var(--ease-out), transform 540ms var(--ease-out);
-}
-
-html.motion-ready [data-reveal].is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.panel,
-.capability-card,
-.certificate-card {
-  transition-property: border-color, background, transform, box-shadow;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-copy,
-  .hero-3d-wrapper,
-  .hero-footline {
-    animation: none;
+  html {
+    scroll-behavior: auto;
   }
 
-  html.motion-ready [data-reveal] {
-    opacity: 1;
-    transform: none;
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Printed, the page is a plain resume. */
+@media print {
+  :root,
+  :root[data-theme="light"],
+  .contact,
+  .token {
+    --ground: #ffffff;
+    --surface: #ffffff;
+    --text: #000000;
+    --muted: #222222;
+    --subtle: #444444;
+    --accent: #000000;
+    --line: #bbbbbb;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .site-header,
+  .mobile-menu,
+  .silk,
+  .hero-actions,
+  .spellings,
+  .museum-shots,
+  .museum-lab,
+  .pipeline,
+  .lab,
+  .timeline-axis,
+  .timeline-bar,
+  .certificate-image,
+  .certificate-card .text-link,
+  .copy-email-btn,
+  .site-footer,
+  .toast,
+  dialog {
+    display: none !important;
+  }
+
+  .hero {
+    padding-top: 0;
+  }
+
+  .hero-grid,
+  .section-head,
+  .project-grid,
+  .certificate-grid,
+  .certificate-card {
+    display: block;
+  }
+
+  .section {
+    padding-block: 18px;
+    content-visibility: visible;
+  }
+
+  .timeline-span {
+    background: none;
+  }
+
+  h1,
+  .hero h1 {
+    font-size: 30pt;
+  }
+
+  .section h2 {
+    font-size: 18pt;
+  }
+
+  .token,
+  .commercial {
+    padding: 12px 0;
+  }
+
+  .timeline-item,
+  .capability-row,
+  .token,
+  .commercial {
+    break-inside: avoid;
+  }
+
+  /* On paper a button is only useful as an address. */
+  .button,
+  .text-link {
+    display: inline;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #000000;
+    font-size: 10pt;
+    text-decoration: none;
+  }
+
+  .button .icon,
+  a.button[href^="#"],
+  a.text-link[href^="#"] {
+    display: none;
+  }
+
+  a.button[href^="http"]::after {
+    font-weight: 400;
+    content: ": " attr(href);
+  }
+
+  .section-head {
+    gap: 8px;
+  }
+
+  .contact-email {
+    font-size: 20pt;
   }
 }

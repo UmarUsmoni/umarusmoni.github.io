@@ -1,0 +1,34 @@
+# Umar Usmoni (Umar Usmoni Usmonzoda)
+
+> Frontend & AI Media Engineer based in Khujand, Tajikistan (Asia/Dushanbe, UTC+5). Builds fast multilingual web interfaces, cultural archive portals, and automated AI media pipelines.
+
+## Profile & Navigation
+
+- [Portfolio Home](https://umarusmoni.github.io/): Canonical personal portfolio (`EN`, `RU`, `TJ` languages).
+- [GitHub Profile](https://github.com/umarusmoni): Open-source repositories and web builds (`@umarusmoni`).
+- [Portfolio Source Repository](https://github.com/umarusmoni/umarusmoni.github.io): Complete source, automated Playwright QA suite, and Docker config.
+- [LinkedIn Profile](https://www.linkedin.com/in/umar-usmoni-b3730b402): Professional background and direct networking.
+- [Telegram Direct Contact](https://t.me/cloudety): Direct engineering inquiries (`@cloudety`).
+
+## Flagship Case Studies
+
+- [Historical Museum of Sughd Region Portal](https://khujand-museum.com): Featured 2025–2026 case study organizing 28,000+ exhibits across 12 thematic halls and 4 historical eras in RU / TJ / EN, featuring ElevenLabs AI audio guides for 5 flagship halls and 90+ archival plates converted to WebP (-85% payload).
+- [«The Next Token» AI Media Ecosystem](https://t.me/the_next_token): Telegram AI news media and visual production lab with automated cover templates, LLM content pipelines, and vertical video reels.
+
+## Commercial Work & Education
+
+- **KhPITTI named after Academician M. S. Osimi (Faculty FTR)** — Information Resource Management (2026–Present), academic group monitor.
+- **Physical-Mathematical Lyceum No. 1 named after M. S. Osimi** — Physics, Mathematics & Computer Science (2020–2026).
+- **Kwork & Workzilla (Remote, 2024–2026)** — 2+ years of commercial web builds, responsive UI fixes, e-commerce creatives, and AI media production.
+
+## Verified DeepLearning.AI Credentials
+
+- [Generative AI for Software Development](https://learn.deeplearning.ai/certificates/3e27d8c4-ae9e-417c-94ac-602d03a86792): 3-Course Professional Certificate issued Mar 30, 2026.
+- [Team Software Engineering with AI](https://learn.deeplearning.ai/certificates/5b0e90e1-aa45-4a9d-9354-7106708a2adc): Course Certificate issued Mar 23, 2026.
+- [AI-Powered Software and System Design](https://learn.deeplearning.ai/certificates/a8ecff7f-3a26-44f1-8648-7cd3beafe96b): Course Certificate issued Mar 30, 2026.
+- [Introduction to Generative AI for Software Development](https://learn.deeplearning.ai/certificates/1a440eab-b001-4b22-8557-dd37a0abdbfd): Course Certificate issued Mar 11, 2026.
+
+## Technical Summary & Direct Email
+
+- Core Stack: Semantic HTML5, CSS3 Architecture, Vanilla ES6+ JavaScript, WebGL / GLSL Shaders, Web Audio API, WebP Pipelines, ElevenLabs Studio AI, WCAG AAA Accessibility.
+- Email: `zunur007@gmail.com`
