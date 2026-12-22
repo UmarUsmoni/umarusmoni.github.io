@@ -1,7 +1,10 @@
 PYTHON ?= python3
 IMAGE ?= umarusmoni-portfolio
 
-.PHONY: test serve docker-build docker-test
+.PHONY: build test serve docker-build docker-test
+
+build:
+	node scripts/build.mjs
 
 test:
 	$(PYTHON) -m pytest -q
