@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Umar Usmoni monogram">
-  <rect width="64" height="64" rx="14" fill="#0a0e0c" />
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#c7f36b" stroke-opacity="0.42" stroke-width="1.5" />
-  <circle cx="51" cy="13" r="3.5" fill="#77c9ad" />
-  <text x="31" y="41" text-anchor="middle" font-family="ui-monospace, monospace" font-weight="700" font-size="25" letter-spacing="-1.5" fill="#c7f36b">UU</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Umar Usmoni: an ikat lozenge">
+  <rect width="64" height="64" rx="12" fill="#07271d" />
+  <g transform="translate(5 5) scale(.844)">
+    <path fill="#c7f36b" d="M5 29h5v9H5zM11 21h5v22h-5zM17 16h5v34h-5zM23 7h5v48h-5zM29 3h5v58h-5zM35 9h5v48h-5zM41 14h5v34h-5zM47 22h5v22h-5zM53 27h5v9h-5z" />
+    <path fill="#07271d" d="M17 28h5v10h-5zM23 20h5v22h-5zM29 16h5v31h-5zM35 22h5v22h-5zM41 27h5v9h-5z" />
+    <path fill="#faa61c" d="M23 28h5v7h-5zM29 25h5v14h-5zM35 29h5v7h-5z" />
+  </g>
 </svg>
