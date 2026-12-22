@@ -1,0 +1,23 @@
+{
+  "name": "Umar Usmoni — Frontend & AI Media Engineer",
+  "short_name": "Umar Usmoni",
+  "description": "Multilingual web interfaces, cultural portals, and practical AI media workflows from Khujand, Tajikistan.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07271d",
+  "theme_color": "#07271d",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
